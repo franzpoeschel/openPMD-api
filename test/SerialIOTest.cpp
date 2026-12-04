@@ -387,6 +387,18 @@ TEST_CASE("many_iterations_linear", "[serial]")
     }
 }
 
+TEST_CASE("stale_child_handles_linear", "[serial]")
+{
+    for (auto const &t : testedFileExtensions())
+    {
+        if (t == "bp4" || t == "bp5" || t == "sst" || t == "ssc")
+        {
+            continue;
+        }
+        stale_child_handles_linear::test(t);
+    }
+}
+
 TEST_CASE("multi_series_test", "[serial]")
 {
     std::list<Series> allSeries;

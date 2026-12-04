@@ -41,12 +41,8 @@ namespace openPMD
 {
 namespace internal
 {
-    SharedAttributableData::SharedAttributableData(AttributableData *attr)
-        : m_writable{attr}
-    {}
-
     AttributableData::AttributableData()
-        : SharedData_t(std::make_shared<SharedAttributableData>(this))
+        : SharedData_t(std::make_shared<SharedAttributableData>())
     {}
 
     AttributableData::AttributableData(SharedAttributableData *raw_ptr)
@@ -61,13 +57,25 @@ namespace internal
 
 } // namespace internal
 
+namespace
+{
+    [[noreturn]] void throwDetachedHandle()
+    {
+        throw error::WrongAPIUsage(
+            "This handle is no longer attached to its Series. The containing "
+            "Iteration may have been closed and erased in a linear access "
+            "mode. Re-acquire the object via Series::snapshots() or "
+            "Series::iterations instead of reusing the old handle.");
+    }
+} // namespace
+
 Attributable::Attributable()
 {
     // Might already be initialized by inheriting classes due to virtual
     // inheritance
     if (!m_attri)
     {
-        m_attri = std::make_shared<Data_t>();
+        setData(std::make_shared<Data_t>());
     }
 }
 
@@ -179,55 +187,85 @@ void Attributable::iterationFlush(std::string backendConfig)
         std::move(backendConfig));
 }
 
+bool Attributable::isSeriesNode(
+    std::shared_ptr<internal::AttributableData> const &node)
+{
+    return dynamic_cast<internal::SeriesData *>(node.get()) != nullptr;
+}
+
+std::vector<std::shared_ptr<internal::AttributableData>>
+Attributable::chainToRoot() const
+{
+    std::vector<std::shared_ptr<internal::AttributableData>> chain;
+    auto node = writable().attributable();
+    while (true)
+    {
+        chain.push_back(node);
+        auto parent = (*node)->m_writable.m_weakParent.lock();
+        if (!parent)
+        {
+            /*
+             * A valid hierarchy terminates at the Series. A node without a
+             * parent that is not the Series has been detached (e.g. its
+             * Iteration was erased).
+             */
+            if (!isSeriesNode(node))
+            {
+                throwDetachedHandle();
+            }
+            return chain;
+        }
+        node = std::move(parent);
+    }
+}
+
+void Attributable::setDirtyRecursive(bool dirty_in)
+{
+    auto &w = writable();
+    w.dirtyRecursive = dirty_in;
+    if (!dirty_in)
+    {
+        return;
+    }
+    auto node = w.attributable();
+    while (true)
+    {
+        auto parent = (*node)->m_writable.m_weakParent.lock();
+        if (!parent)
+        {
+            return;
+        }
+        if ((*parent)->m_writable.dirtyRecursive)
+        {
+            return;
+        }
+        (*parent)->m_writable.dirtyRecursive = true;
+        node = std::move(parent);
+    }
+}
+
 Series Attributable::retrieveSeries() const
 {
-    Writable const *findSeries = &writable();
-    while (findSeries->parent)
-    {
-        findSeries = findSeries->parent;
-    }
-    return findSeries->attributable->asInternalCopyOf<Series>();
+    auto chain = chainToRoot();
+    return chain.back()->asInternalCopyOf<Series>();
 }
 
 auto Attributable::containingIteration() const -> std::pair<
     std::optional<internal::IterationData const *>,
     internal::SeriesData const *>
 {
-    constexpr size_t search_queue_size = 3;
-    Writable const *search_queue[search_queue_size]{nullptr};
-    size_t search_queue_idx = 0;
-    Writable const *findSeries = &writable();
-    while (true)
+    auto chain = chainToRoot();
+    auto &seriesData =
+        auxiliary::deref_dynamic_cast<internal::SeriesData const>(
+            chain.back().get());
+    if (chain.size() < 3)
     {
-        search_queue[search_queue_idx] = findSeries;
-        // we don't need to push the last Writable since it's the Series anyway
-        findSeries = findSeries->parent;
-        if (!findSeries)
-        {
-            break;
-        }
-        else
-        {
-            search_queue_idx = (search_queue_idx + 1) % search_queue_size;
-        }
+        return std::make_pair(std::nullopt, &seriesData);
     }
-    // End of the queue:
-    // Iteration -> Series.iterations -> Series
-    auto *series = &auxiliary::deref_dynamic_cast<internal::SeriesData const>(
-        search_queue[search_queue_idx]->attributable);
-    auto maybe_iteration = search_queue
-        [(search_queue_idx + (search_queue_size - 2)) % search_queue_size];
-    if (maybe_iteration)
-    {
-        auto *iteration =
-            &auxiliary::deref_dynamic_cast<internal::IterationData const>(
-                maybe_iteration->attributable);
-        return std::make_pair(std::make_optional(iteration), series);
-    }
-    else
-    {
-        return std::make_pair(std::nullopt, series);
-    }
+    auto *iteration =
+        &auxiliary::deref_dynamic_cast<internal::IterationData const>(
+            chain[chain.size() - 3].get());
+    return std::make_pair(std::make_optional(iteration), &seriesData);
 }
 
 auto Attributable::containingIteration() -> std::
@@ -268,19 +306,15 @@ std::string Attributable::MyPath::openPMDPath() const
 auto Attributable::myPath() const -> MyPath
 {
     MyPath res;
-    Writable const *findSeries = &writable();
-    while (findSeries->parent)
+    auto chain = chainToRoot();
+    // chain is ordered from this object to the Series.
+    for (size_t i = 0; i + 1 < chain.size(); ++i)
     {
-        // we don't need to push_back the ownKeyWithinParent of the Series class
-        // so it's alright that this loop doesn't ask the key of the last found
-        // Writable
-
-        res.group.push_back(findSeries->ownKeyWithinParent);
-        findSeries = findSeries->parent;
+        res.group.push_back((*chain[i])->m_writable.ownKeyWithinParent);
     }
     std::reverse(res.group.begin(), res.group.end());
-    auto &seriesData = auxiliary::deref_dynamic_cast<internal::SeriesData>(
-        findSeries->attributable);
+    auto &seriesData =
+        auxiliary::deref_dynamic_cast<internal::SeriesData>(chain.back().get());
     Series series;
     series.setData(
         std::shared_ptr<internal::SeriesData>{
@@ -616,7 +650,7 @@ void Attributable::linkHierarchy(Writable &w)
 {
     auto handler = w.IOHandler;
     writable().IOHandler = handler;
-    writable().parent = &w;
+    setParentLink(w);
     setDirty(true);
 }
 

@@ -1691,7 +1691,7 @@ void Series::flushGorVBased(
             case IO::HasBeenOpened:
                 if (!it->second.written())
                 {
-                    it->second.parent() = getWritable(&series.iterations);
+                    it->second.setParentLink(*getWritable(&series.iterations));
                     series.m_currentlyActiveIterations.emplace(it->first);
                 }
                 switch (iterationEncoding())
@@ -2074,7 +2074,7 @@ void Series::readOneIterationFileBased(std::string const &filePath)
     fOpen.name = filePath;
     IOHandler()->enqueue(IOTask(this, fOpen));
     IOHandler()->flush(internal::defaultFlushParams);
-    series.iterations.parent() = getWritable(this);
+    series.iterations.setParentLink(*getWritable(this));
 
     readBase();
 
@@ -2749,10 +2749,9 @@ Series::iterations_iterator Series::indexOf(Iteration const &iteration)
     {
         throw error::WrongAPIUsage(
             "[Iteration] Handle to Iteration " + std::to_string(*idx) +
-            " is stale: the Iteration was closed and erased from its Series "
-            "to keep linear workflows memory-bounded. Re-acquire it via "
-            "Series::snapshots() or Series::iterations, or use a "
-            "*_RANDOM_ACCESS mode if you need to revisit closed Iterations.");
+            " is no longer part of its Series. It may have been erased or "
+            "removed. Re-acquire it via Series::snapshots() or "
+            "Series::iterations instead of reusing the old handle.");
     }
 }
 
@@ -2764,6 +2763,13 @@ Series::iterations_iterator Series::eraseIteration(iterations_iterator it)
     }
     // Mark all handles that share this Iteration's data as stale.
     it->second.get().m_erased = true;
+    /*
+     * Sever the weak parent link. Handles to the Iteration and its descendants
+     * that are kept alive by user code then fail to navigate up to the Series,
+     * even if they keep the intermediate hierarchy nodes alive. The raw parent
+     * link is left in place for the backends and for verbose logging.
+     */
+    it->second.writable().m_weakParent.reset();
     // Memory-only erase: deliberately bypass Container::erase, which would
     // enqueue a DELETE_PATH operation and delete data from the backend.
     auto next = iterations.container().erase(it);
@@ -4006,7 +4012,7 @@ namespace debug
                 while (current)
                 {
                     ++indent;
-                    current = current->parent;
+                    current = current->parent();
                 }
             }
             auto make_indent = [&]() {
