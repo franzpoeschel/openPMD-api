@@ -209,17 +209,42 @@ auto StatefulSnapshotsContainer::at(key_type const &key) const
 auto StatefulSnapshotsContainer::at(key_type const &key) -> mapped_type &
 {
     auto base_iterator = get();
-    if (base_iterator->get().series.get().m_manyIterations)
+    auto &shared = base_iterator->get();
+    if (shared.series.get().m_manyIterations)
     {
-        auto current = base_iterator->get().currentIteration();
-        if (current.has_value() && *current > key)
+        /*
+         * `currentIteration()` collapses three iterator states into a single
+         * `nullopt` (no step opened yet, current step drained, Series over).
+         * Inspect the state directly so that the check stays accurate if the
+         * iterator starts handing out Iterations differently in the future.
+         */
+        bool const isBackwardsOrExhausted = std::visit(
+            auxiliary::overloaded{
+                [](detail::step_status_types::Before_t const &) {
+                    // No Iteration has been seen yet, so any index is a
+                    // forward access.
+                    return false;
+                },
+                [key](detail::step_status_types::During_t const &during) {
+                    // Iterations may only be visited in strictly increasing
+                    // order: skipping forward is fine, going back or
+                    // accessing a drained step is not.
+                    return !during.iteration_idx.has_value() ||
+                        *during.iteration_idx > key;
+                },
+                [](detail::step_status_types::After_t const &) {
+                    // The Series has been fully consumed.
+                    return true;
+                }},
+            shared.currentStep.as_base());
+        if (isBackwardsOrExhausted)
         {
             throw error::WrongAPIUsage(
                 "[StatefulSnapshotsContainer::at] Cannot access Iteration " +
                 std::to_string(key) +
                 ": the Series was opened with `many_iterations = true`, which "
-                "only allows accessing the currently active Iteration in "
-                "strictly increasing order. Disable `many_iterations` to "
+                "only supports visiting Iterations in strictly increasing "
+                "order, each at most once. Disable `many_iterations` to "
                 "revisit Iterations.");
         }
     }
