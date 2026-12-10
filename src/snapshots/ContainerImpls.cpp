@@ -212,7 +212,7 @@ auto StatefulSnapshotsContainer::at(key_type const &key) -> mapped_type &
     if (base_iterator->get().series.get().m_manyIterations)
     {
         auto current = base_iterator->get().currentIteration();
-        if (!current.has_value() || *current != key)
+        if (current.has_value() && *current > key)
         {
             throw error::WrongAPIUsage(
                 "[StatefulSnapshotsContainer::at] Cannot access Iteration " +
