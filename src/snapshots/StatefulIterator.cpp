@@ -859,7 +859,14 @@ void StatefulIterator::initIteratorFilebased()
     auto &series = data.series;
     std::vector<iteration_index_t> indexes;
     auto const &seriesData = series.get();
-    if (seriesData.lazyDiscovery())
+    /*
+     * `m_iterationFilenames` is only filled by the file system scan in
+     * Series::readFileBased. It is empty when a single iteration file of a
+     * file-based Series is opened directly: In that case the Iterations are
+     * materialized by readGorVBased() and `series.iterations` is the source
+     * of truth. Fall back to it instead of returning an empty iterator.
+     */
+    if (seriesData.lazyDiscovery() && !seriesData.m_iterationFilenames.empty())
     {
         indexes.reserve(seriesData.m_iterationFilenames.size());
         std::transform(
