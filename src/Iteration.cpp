@@ -124,8 +124,8 @@ Iteration &Iteration::close(bool _flush)
             "[Iteration::close] This Iteration handle (index " +
             std::to_string(get().m_iterationIndex.value_or(0)) +
             ") is stale: the Iteration has already been closed and erased "
-            "from its Series. Re-acquire it via Series::snapshots() or "
-            "Series::iterations if needed.");
+            "from its Series. Re-acquire it via Series::snapshots() if "
+            "needed.");
     }
     auto &it = get();
     StepStatus flag = getStepStatus();
@@ -188,8 +188,8 @@ Iteration &Iteration::open()
             "[Iteration::open] This Iteration handle (index " +
             std::to_string(get().m_iterationIndex.value_or(0)) +
             ") is stale: the Iteration has been closed and erased from its "
-            "Series. Re-acquire it via Series::snapshots() or "
-            "Series::iterations instead of reusing an old handle.");
+            "Series. Re-acquire it via Series::snapshots() instead of "
+            "reusing an old handle.");
     }
     Series s = retrieveSeries();
     auto &it = get();

@@ -2728,8 +2728,8 @@ Series::iterations_iterator Series::indexOf(Iteration const &iteration)
         throw error::WrongAPIUsage(
             "[Iteration] Handle to Iteration " + std::to_string(*idx) +
             " is no longer part of its Series. It may have been erased or "
-            "removed. Re-acquire it via Series::snapshots() or "
-            "Series::iterations instead of reusing the old handle.");
+            "removed. Re-acquire it via Series::snapshots() instead of "
+            "reusing the old handle.");
     }
 }
 

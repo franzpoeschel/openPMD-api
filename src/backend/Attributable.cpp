@@ -67,8 +67,8 @@ namespace
         throw error::WrongAPIUsage(
             "This handle is no longer attached to its Series. The containing "
             "Iteration may have been closed and erased in a linear access "
-            "mode. Re-acquire the object via Series::snapshots() or "
-            "Series::iterations instead of reusing the old handle.");
+            "mode. Re-acquire the object via Series::snapshots() instead of "
+            "reusing the old handle.");
     }
 } // namespace
 
