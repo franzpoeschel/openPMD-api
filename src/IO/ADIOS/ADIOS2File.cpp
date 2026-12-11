@@ -385,6 +385,18 @@ std::optional<size_t> const &ADIOS2File::stepSelection() const
 
 void ADIOS2File::configure_IO_Read()
 {
+    if (m_impl->m_handler->m_manyIterations &&
+        m_impl->m_handler->m_encoding == IterationEncoding::variableBased &&
+        access::linear(m_impl->m_handler->m_frontendAccess))
+    {
+        /*
+         * `many_iterations` assumes homogeneous metadata, so only query the
+         * available attribute/variable names once instead of on every step.
+         */
+        m_attributes.m_staticMetadata = true;
+        m_variables.variables_are_static = true;
+    }
+
     bool upfrontParsing = supportsUpfrontParsing(
         m_impl->m_handler->m_backendAccess, m_impl->m_engineType);
     PerstepParsing perstepParsing = supportsPerstepParsing(
