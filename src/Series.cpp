@@ -216,6 +216,7 @@ struct Series::ParsedInput
     int filenamePadding = -1;
     // optional fields
     bool verify_homogeneous_extents = true;
+    bool many_iterations = false;
 }; // ParsedInput
 
 std::string Series::openPMD() const
@@ -959,6 +960,7 @@ void Series::init(
         [](AbstractIOHandler &ioHandler, ParsedInput &input) {
             ioHandler.m_verify_homogeneous_extents =
                 input.verify_homogeneous_extents;
+            ioHandler.m_manyIterations = input.many_iterations;
         };
 
     auto init_directly = [this,
@@ -3312,6 +3314,7 @@ void Series::parseJsonOptions(TracingJSON &options, ParsedInput &input)
         "many_iterations",
         series.m_manyIterations,
         "OPENPMD_MANY_ITERATIONS");
+    input.many_iterations = series.m_manyIterations;
     getJsonOption<bool>(
         options,
         "verify_homogeneous_extents",
