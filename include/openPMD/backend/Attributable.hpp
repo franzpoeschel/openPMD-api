@@ -32,6 +32,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -87,6 +88,12 @@ namespace internal
          * The attributes defined by this Attributable.
          */
         A_MAP m_attributes;
+
+        /**
+         * Names of attributes that may change their value across IO steps.
+         * Used by backends that support modifiable attributes.
+         */
+        std::set<std::string> m_attributesChangingOverSteps;
     };
 
     /*
@@ -703,6 +710,19 @@ OPENPMD_protected
     bool written() const
     {
         return writable().written;
+    }
+    /**
+     * Mark an attribute as potentially changing across IO steps. Only intended
+     * for standard-defined attributes.
+     */
+    void markAttributeChangesOverSteps(std::string const &key)
+    {
+        get().m_attributesChangingOverSteps.emplace(key);
+    }
+    bool attributeChangesOverSteps(std::string const &key) const
+    {
+        auto const &attributes = get().m_attributesChangingOverSteps;
+        return attributes.find(key) != attributes.end();
     }
     enum class EnqueueAsynchronously : uint8_t
     {

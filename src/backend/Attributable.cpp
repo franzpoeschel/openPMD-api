@@ -140,6 +140,7 @@ bool Attributable::deleteAttribute(std::string const &key)
         IOHandler()->enqueue(IOTask(this, aDelete));
         IOHandler()->flush(internal::defaultFlushParams);
         attri.m_attributes.erase(it);
+        attri.m_attributesChangingOverSteps.erase(key);
         return true;
     }
     return false;
@@ -408,6 +409,9 @@ void Attributable::flushAttributes(internal::FlushParams const &flushParams)
             aWrite.name = att_name;
             aWrite.m_resource = getAttribute(att_name).getAny();
             aWrite.dtype = getAttribute(att_name).dtype;
+            aWrite.changesOverSteps = attributeChangesOverSteps(att_name)
+                ? Parameter<Operation::WRITE_ATT>::ChangesOverSteps::IfPossible
+                : Parameter<Operation::WRITE_ATT>::ChangesOverSteps::No;
             IOHandler()->enqueue(IOTask(this, aWrite));
         }
     }

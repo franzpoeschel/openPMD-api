@@ -75,7 +75,26 @@ bool has_group_table(std::string const &file)
     return found;
 }
 
-void write_iteration(Iteration iteration, int value)
+bool uses_modifiable_attributes(std::string const &file)
+{
+    adios2::ADIOS adios;
+    auto IO = adios.DeclareIO("inspect_modifiable_attributes");
+    IO.SetEngine("bp5");
+    auto engine = IO.Open(file, adios2::Mode::Read);
+    if (engine.BeginStep() != adios2::StepStatus::OK)
+    {
+        throw std::runtime_error("Could not open first step of " + file);
+    }
+    auto attribute = IO.InquireAttribute<unsigned char>(
+        "__openPMD_internal/useModifiableAttributes");
+    bool const result = attribute && attribute.Data()[0] != 0;
+    engine.EndStep();
+    engine.Close();
+    return result;
+}
+
+void write_iteration(
+    Iteration iteration, int value, bool withChangingAttribute = false)
 {
     auto E_x = iteration.meshes["E"]["x"];
     E_x.resetDataset({Datatype::INT, {4}});
@@ -83,6 +102,10 @@ void write_iteration(Iteration iteration, int value)
     E_x.storeChunk(data, {0}, {4});
     iteration.setTime(static_cast<double>(value));
     iteration.setDt(static_cast<double>(value) + 1.0);
+    if (withChangingAttribute)
+    {
+        iteration.setAttribute("changing_value", value);
+    }
     iteration.close();
 }
 
@@ -162,6 +185,65 @@ TEST_CASE("adios2_many_iterations_group_based", "[serial][adios2]")
     }
 
     REQUIRE(has_group_table(file));
+}
+
+void verify_modifiable_attributes(
+    std::string const &file, bool expectModifiable)
+{
+    Series read(file, Access::READ_LINEAR, write_config());
+    size_t count = 0;
+    for (auto &[index, iteration] : read.snapshots())
+    {
+        REQUIRE(iteration.time<double>() == static_cast<double>(index));
+        REQUIRE(iteration.dt<double>() == static_cast<double>(index) + 1.0);
+        REQUIRE(
+            iteration.getAttribute("changing_value").get<int>() ==
+            (expectModifiable ? static_cast<int>(index) : 0));
+        iteration.close();
+        ++count;
+    }
+    REQUIRE(count == 2);
+}
+
+TEST_CASE(
+    "adios2_many_iterations_modifiable_attributes_default", "[serial][adios2]")
+{
+    std::string const file =
+        "../samples/adios2_many_iterations_group_table/"
+        "bp5_modifiable_default.bp";
+    clean(file);
+
+    {
+        Series write(file, Access::CREATE_LINEAR, write_config());
+        auto iterations = write.snapshots();
+        write_iteration(iterations[0], 0, /* withChangingAttribute = */ true);
+        write_iteration(iterations[1], 1, /* withChangingAttribute = */ true);
+    }
+
+    REQUIRE_FALSE(uses_modifiable_attributes(file));
+    verify_modifiable_attributes(file, /* expectModifiable = */ false);
+}
+
+TEST_CASE(
+    "adios2_many_iterations_modifiable_attributes_override", "[serial][adios2]")
+{
+    std::string const file =
+        "../samples/adios2_many_iterations_group_table/"
+        "bp5_modifiable_override.bp";
+    clean(file);
+
+    {
+        Series write(
+            file,
+            Access::CREATE_LINEAR,
+            write_config(R"("modifiable_attributes": true)"));
+        auto iterations = write.snapshots();
+        write_iteration(iterations[0], 0, /* withChangingAttribute = */ true);
+        write_iteration(iterations[1], 1, /* withChangingAttribute = */ true);
+    }
+
+    REQUIRE(uses_modifiable_attributes(file));
+    verify_modifiable_attributes(file, /* expectModifiable = */ true);
 }
 
 TEST_CASE("adios2_many_iterations_append", "[serial][adios2]")

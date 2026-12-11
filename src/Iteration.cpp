@@ -89,6 +89,7 @@ Iteration &Iteration::setTime(T newTime)
         "Type of attribute must be floating point");
 
     setAttribute("time", newTime);
+    markAttributeChangesOverSteps("time");
     return *this;
 }
 
@@ -100,6 +101,7 @@ Iteration &Iteration::setDt(T newDt)
         "Type of attribute must be floating point");
 
     setAttribute("dt", newDt);
+    markAttributeChangesOverSteps("dt");
     return *this;
 }
 
@@ -111,6 +113,7 @@ double Iteration::timeUnitSI() const
 Iteration &Iteration::setTimeUnitSI(double newTimeUnitSI)
 {
     setAttribute("timeUnitSI", newTimeUnitSI);
+    markAttributeChangesOverSteps("timeUnitSI");
     return *this;
 }
 
