@@ -862,6 +862,7 @@ if(openPMD_BUILD_TESTING)
                 test/Files_SerialIO/stale_child_handles_linear_test.cpp
                 test/Files_SerialIO/single_file_linear_test.cpp
                 test/Files_SerialIO/many_iterations_forward_access_test.cpp
+                test/Files_SerialIO/adios2_many_iterations_test.cpp
             )
         elseif(${test_name} STREQUAL "ParallelIO" AND openPMD_HAVE_MPI)
             list(APPEND ${out_list}

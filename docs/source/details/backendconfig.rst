@@ -113,6 +113,11 @@ This keeps the number of materialized Iteration objects bounded by the number of
 Independent bookkeeping for file-based encoding (the discovered iteration order and the per-iteration filenames) remains O(number of Iterations).
 Disable it if you need to revisit closed Iterations or process Iterations out of order.
 
+In variable-based encoding, the ADIOS2 backend additionally assumes homogeneous Iteration and attribute layouts in ``many_iterations`` mode.
+This allows it to disable per-step metadata bookkeeping such as the group table.
+When appending, the caller is responsible for using the same assumptions and backend options as for the existing file.
+Group-based and file-based encoding are not affected.
+
 Examples:
 
 .. code-block:: bash
