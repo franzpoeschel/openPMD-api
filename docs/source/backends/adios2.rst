@@ -190,10 +190,6 @@ It is fully backward-compatible with the old layout of openPMD in ADIOS2 and mos
 The variable-based encoding of openPMD automatically activates the group table feature, except in ``many_iterations`` mode, where it is disabled by default.
 An explicit ``adios2.use_group_table`` setting takes precedence.
 
-In the same mode, modifiable attributes are disabled by default.
-Standard-defined attributes such as ``time`` and ``dt`` remain modifiable, while other attributes keep their first value.
-An explicit ``adios2.modifiable_attributes`` setting takes precedence.
-
 Memory usage
 ------------
 

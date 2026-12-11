@@ -506,27 +506,10 @@ void ADIOS2File::configure_IO()
         if (m_impl->m_modifiableAttributes ==
             ADIOS2IOHandlerImpl::ModifiableAttributes::Unspecified)
         {
-            if (m_impl->m_handler->m_encoding ==
-                    IterationEncoding::variableBased &&
-                m_impl->m_handler->m_manyIterations)
-            {
-                /*
-                 * Avoid keeping every attribute modifiable in many_iterations
-                 * mode. Standard-defined attributes that may change across
-                 * steps are exempted by the frontend (ChangesOverSteps::
-                 * IfPossible).
-                 */
-                m_impl->m_modifiableAttributes =
-                    ADIOS2IOHandlerImpl::ModifiableAttributes::No;
-            }
-            else
-            {
-                m_impl->m_modifiableAttributes =
-                    m_impl->m_handler->m_encoding ==
-                        IterationEncoding::variableBased
-                    ? ADIOS2IOHandlerImpl::ModifiableAttributes::Yes
-                    : ADIOS2IOHandlerImpl::ModifiableAttributes::No;
-            }
+            m_impl->m_modifiableAttributes = m_impl->m_handler->m_encoding ==
+                    IterationEncoding::variableBased
+                ? ADIOS2IOHandlerImpl::ModifiableAttributes::Yes
+                : ADIOS2IOHandlerImpl::ModifiableAttributes::No;
         }
         m_IO.DefineAttribute<bool_representation>(
             adios_defaults::str_useModifiableAttributes,
