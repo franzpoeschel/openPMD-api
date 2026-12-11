@@ -469,12 +469,6 @@ void ADIOS2File::configure_IO_Read()
 
 void ADIOS2File::configure_IO_Write()
 {
-    optimizeAttributesStreaming =
-        // Also, it should only be done when truly streaming, not
-        // when using a disk-based engine that behaves like a
-        // streaming engine (otherwise attributes might vanish)
-        nonpersistentEngine(m_impl->m_engineType);
-
     streamStatus = StreamStatus::OutsideOfStep;
 }
 
