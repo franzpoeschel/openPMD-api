@@ -490,9 +490,9 @@ void ADIOS2File::configure_IO()
                  * encoding already uses a new file per iteration. Group-based
                  * encoding is legacy and keeps the group table.
                  */
-                m_impl->m_useGroupTable =
-                    m_impl->m_handler->m_manyIterations ? UseGroupTable::No
-                                                        : UseGroupTable::Yes;
+                m_impl->m_useGroupTable = m_impl->m_handler->m_manyIterations
+                    ? UseGroupTable::No
+                    : UseGroupTable::Yes;
                 break;
             case IterationEncoding::groupBased:
                 m_impl->m_useGroupTable = UseGroupTable::Yes;
